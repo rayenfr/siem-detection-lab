@@ -109,9 +109,9 @@ Real problems hit while building the lab, and how they were solved:
   automation tool on this host (Claude Code) launches PowerShell with `-EncodedCommand`. The parent process
   path was added as a documented exclusion, and D06 then fired only on the simulated attack.
 - **Splunk 10 service account.** Splunk 10 installs as the low-privilege virtual account `NT SERVICE\Splunkd`.
-  It was denied the Sysmon channel (`errorCode=5`) and lost its event log checkpoints on restart, re-reading
-  the logs and creating duplicates. The service now runs as LocalSystem, the classic setup for a host
-  collecting its own logs; ingestion was re-validated across a restart with no duplicates.
+  Switching it to LocalSystem (to read the Sysmon channel) broke the KV store: its PostgreSQL backend refuses to
+  run as an administrator. The fix is the least-privilege one: keep the virtual account and add it to the
+  built-in **Event Log Readers** group. Ingestion was re-validated across a restart with no duplicates.
 - **Sysmon install.** The standalone Sysmon64 install failed on this Insider build with
   `wevtutil.exe returned failure`. The setup retries, then falls back to the Sysmon built into recent Windows 11
   builds, which takes the same XML config.
