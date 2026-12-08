@@ -35,7 +35,6 @@ and persistence techniques, and **all 10 simulated detections fire**.
 | `detections/detections.py` | Single source of truth for detections; generates `savedsearches.conf` and [`DETECTIONS.md`](detections/DETECTIONS.md) |
 | `simulation/simulate-attacks.ps1` | Benign, local-only attack simulation (no admin needed) |
 | `tools/splunk_search.py` | Runs SPL over the Splunk REST API (used to validate detections) |
-| `tools/screenshots.py` | Captures the screenshots below with Playwright + Edge |
 | `setup/99-uninstall.ps1` | Removes everything the lab installed |
 
 ## Detections

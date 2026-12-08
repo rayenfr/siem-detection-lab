@@ -8,3 +8,4 @@ splunk-app/siem_lab/local/
 splunk-app/siem_lab/metadata/local.meta
 splunk-app/siem_lab/lookups/*.csv_*
 __pycache__/
+_build/
