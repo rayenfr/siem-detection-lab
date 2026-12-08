@@ -1,0 +1,333 @@
+GUIDE COMPLET DU PROJET SIEM (Splunk + Sysmon sous Windows 11)
+Mohamed Rayen Farhat | 5ème année Cybersécurité C, sous-groupe 1
+====================================================================================================
+
+
+====================================================================================================
+1. LE PROJET EN UNE PAGE
+====================================================================================================
+Le projet construit un mini-SOC (Security Operations Center) sur un seul PC Windows 11. Le PC joue
+  deux rôles à la fois : c'est la machine surveillée, et c'est aussi la cible des attaques simulées.
+  - Les capteurs (Sysmon et les journaux Windows) enregistrent tout ce qui se passe sur le PC.
+  - Le SIEM (Splunk) collecte ces journaux, les rend consultables et lance des règles de détection.
+  - Les règles (13 requêtes SPL) cherchent des comportements d'attaquant, associés à MITRE ATT&CK.
+  - La simulation reproduit 8 attaques sans danger pour prouver que les règles fonctionnent.
+  - Le dashboard donne la vue d'ensemble d'un analyste SOC.
+
+  [Schéma 1 : architecture du laboratoire]
+
+ [Attaques simulées] --traces--> [Sysmon] [Journal Sécurité] [Journal PowerShell]
+                                       \           |            /
+                                        v          v           v
+                                     [ Splunk : collecte des journaux (XML) ]
+                                        |          |           |
+                                 index sysmon  wineventlog  powershell
+                                        \          |           /
+                                         [ 13 règles SPL / 5 min ]
+                                                   |
+                                  [index lab_alerts] -> [Alertes] + [Dashboard SOC]
+
+  > NOTE : À retenir pour l'oral : « J'ai construit la chaîne complète d'un SOC : collecte,
+  >   normalisation, détection, simulation, analyse et réglage des faux positifs. »
+
+====================================================================================================
+2. LES NOTIONS DE BASE
+====================================================================================================
+
+2.1 Qu'est-ce qu'un SIEM ?
+--------------------------
+SIEM signifie Security Information and Event Management. C'est un logiciel qui centralise les
+  journaux (logs) de nombreuses sources, les indexe pour qu'on puisse les rechercher très vite, les
+  corrèle entre eux et déclenche des alertes. Sans SIEM, un analyste devrait ouvrir l'Observateur
+  d'événements de chaque machine, une par une.
+
+  [Schéma 2 : le pipeline d'un SIEM]
+
+ [1 Générer] -> [2 Collecter] -> [3 Indexer] -> [4 Extraire les champs] -> [5 Détecter / Alerter]
+
+
+2.2 Journal, événement, Event ID
+--------------------------------
+Windows écrit ses événements dans des journaux (Sécurité, Système, Application…). Chaque événement
+  porte un numéro, l'Event ID, qui dit ce qui s'est passé. Par exemple 4625 = échec de connexion.
+  L'événement contient aussi des champs : qui, quand, quel processus, quelle adresse IP.
+
+2.3 MITRE ATT&CK
+----------------
+ATT&CK est le catalogue mondial des techniques d'attaque, organisé par tactiques (l'objectif de
+  l'attaquant : accès aux identifiants, persistance, exécution…) et par techniques (le moyen : T1110
+  force brute, T1059.001 PowerShell…). Associer chaque règle à ATT&CK permet de mesurer la
+  couverture et de parler le même langage que les autres équipes de sécurité.
+
+2.4 SPL
+-------
+SPL (Search Processing Language) est le langage de recherche de Splunk. Une requête est une chaîne
+  de commandes reliées par « | », comme les pipes Linux : on filtre d'abord (index=…, EventCode=…),
+  puis on transforme (eval, stats, where, table).
+
+====================================================================================================
+3. LES OUTILS UTILISÉS, LEUR RÔLE ET LEUR UTILITÉ
+====================================================================================================
+  * Outil: Windows 11 | Ce que c'est: Le système surveillé | Pourquoi on l'utilise ici: C'est l'OS
+  *   le plus attaqué en entreprise ; ses journaux sont la base de la détection
+  * Outil: Sysmon | Ce que c'est: Capteur gratuit de Microsoft (Sysinternals) | Pourquoi on
+  *   l'utilise ici: Journaux natifs trop pauvres : Sysmon ajoute ligne de commande, hash, parent,
+  *   réseau, registre
+  * Outil: Config SwiftOnSecurity | Ce que c'est: Fichier XML de règles Sysmon de la communauté |
+  *   Pourquoi on l'utilise ici: Garde le signal utile et filtre le bruit ; j'y ai ajouté une règle
+  *   LSASS (vol d'identifiants)
+  * Outil: auditpol | Ce que c'est: Commande Windows de stratégie d'audit | Pourquoi on l'utilise
+  *   ici: Sans elle, Windows n'enregistre pas les échecs de connexion ni les créations de tâches
+  * Outil: Script Block Logging | Ce que c'est: Option de journalisation PowerShell | Pourquoi on
+  *   l'utilise ici: Enregistre le script réellement exécuté, même s'il était encodé ou obfusqué
+  * Outil: Splunk Enterprise 10.6 | Ce que c'est: Le SIEM | Pourquoi on l'utilise ici: Leader du
+  *   marché, demandé dans les offres SOC ; essai 60 jours puis licence Free
+  * Outil: Application siem_lab | Ce que c'est: Ma propre application Splunk | Pourquoi on l'utilise
+  *   ici: Regroupe entrées, index, extraction des champs, règles et dashboard : tout est versionné
+  * Outil: PowerShell | Ce que c'est: Langage de script Windows | Pourquoi on l'utilise ici:
+  *   Automatise l'installation et la simulation, ce qui rend le lab reproductible
+  * Outil: Python | Ce que c'est: Langage de script | Pourquoi on l'utilise ici: Génère les règles,
+  *   interroge l'API REST de Splunk, prend les captures
+  * Outil: Git / GitHub | Ce que c'est: Gestion de versions / hébergement | Pourquoi on l'utilise
+  *   ici: Historique du projet et vitrine publique pour le CV
+
+====================================================================================================
+4. LES ÉTAPES DU PROJET, UNE PAR UNE
+====================================================================================================
+
+Étape 1 : vérifier la machine
+-----------------------------
+Avant d'installer quoi que ce soit, j'ai vérifié les droits administrateur, la RAM, l'espace disque
+  et les outils déjà présents.
+  > NOTE : Utilité : le disque C: n'avait que 6,5 Go libres alors que Splunk en exige 4,5. Sans ce
+  >   contrôle, l'installation aurait échoué sans explication claire (c'est d'ailleurs arrivé une
+  >   fois : erreur MSI 1603, disque plein).
+
+Étape 2 : installer Sysmon
+--------------------------
+
+    Sysmon64.exe -accepteula -i sysmonconfig.xml
+
+Sysmon s'installe comme service avec un pilote noyau. Il écrit dans le journal Microsoft-Windows-
+  Sysmon/Operational. Les principaux événements utilisés : 1 = création de processus, 3 = connexion
+  réseau, 10 = accès à un processus (LSASS), 13 = valeur de registre modifiée, 22 = requête DNS.
+  > NOTE : Logique : la signature Microsoft du binaire est vérifiée avant l'installation (on
+  >   n'installe pas un pilote noyau non vérifié). Sur ce Windows, la version téléchargée a échoué,
+  >   et le script a basculé sur le Sysmon intégré à Windows 11.
+
+Étape 3 : activer l'audit Windows
+---------------------------------
+
+    auditpol /set /subcategory:"{0CCE9215-69AE-11D9-BED3-505054503030}" /success:enable /failure:enable
+
+J'utilise les GUID des sous-catégories plutôt que leurs noms, parce que les noms changent avec la
+  langue du système (le PC est en français). Sous-catégories activées : Ouverture de session,
+  Verrouillage de compte, Gestion des comptes, Groupes de sécurité, Autres accès aux objets (tâches
+  planifiées), Création de processus (avec la ligne de commande).
+
+Étape 4 : activer le Script Block Logging
+-----------------------------------------
+
+    HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging  EnableScriptBlockLogging = 1
+
+Utilité : un attaquant cache souvent son script dans une commande -EncodedCommand. Le moteur
+  PowerShell doit décoder le script pour l'exécuter, et c'est le texte décodé qui est enregistré
+  (événement 4104).
+
+Étape 5 : installer Splunk
+--------------------------
+Installation silencieuse du MSI, après vérification de son empreinte SHA-512, avec un mot de passe
+  administrateur généré aléatoirement et rangé dans lab-secrets (jamais publié). Ensuite, le service
+  est passé sous LocalSystem (voir partie 7).
+
+Étape 6 : créer l'application Splunk siem_lab
+---------------------------------------------
+  * Fichier: inputs.conf | Rôle: Quels journaux lire : Sysmon, Sécurité (liste blanche d'Event ID),
+  *   Système, PowerShell ; format XML
+  * Fichier: indexes.conf | Rôle: Quatre index de taille limitée : sysmon, wineventlog, powershell,
+  *   lab_alerts
+  * Fichier: props.conf / transforms.conf | Rôle: Extraction des champs : chaque <Data
+  *   Name='X'>valeur</Data> devient le champ X
+  * Fichier: lab_event_names.csv | Rôle: Table de correspondance : Event ID vers nom lisible (4625 =
+  *   « Failed logon »)
+  * Fichier: savedsearches.conf | Rôle: Les 13 règles planifiées (générées par detections.py)
+  * Fichier: soc_overview.xml | Rôle: Le tableau de bord SOC
+  > NOTE : Pourquoi des index séparés ? Chercher dans un petit index est plus rapide, on peut donner
+  >   des droits différents et une durée de conservation différente par source.
+
+Étape 7 : écrire les règles de détection
+----------------------------------------
+Les règles sont décrites une seule fois dans detections/detections.py : nom, technique ATT&CK,
+  sévérité, requête SPL. Le script génère la configuration Splunk et la documentation, donc les deux
+  ne peuvent pas diverger. C'est l'approche « Detection as Code ».
+
+Étape 8 : simuler les attaques
+------------------------------
+simulate-attacks.ps1 tourne sans droits admin et ne touche que le PC. Chaque action est réversible
+  (tâche et clé de registre supprimées, compte de test déverrouillé automatiquement après 10
+  minutes).
+
+Étape 9 : vérifier, analyser, ajuster
+-------------------------------------
+
+  [Schéma 3 : le cycle d'ingénierie de détection]
+
+ [Écrire la règle] -> [Simuler] -> [Vérifier] -> [Analyser le bruit] -> [Ajuster]
+        ^-------------------------------------------------------------------'
+
+
+====================================================================================================
+5. LES 13 RÈGLES EXPLIQUÉES
+====================================================================================================
+  * ID: D01 | Ce qu'elle détecte: Force brute (T1110.001) | Logique: ≥ 5 événements 4625 sur le même
+  *   compte en 10 min | Pourquoi c'est important: Premier signe d'un attaquant qui devine un mot de
+  *   passe
+  * ID: D02 | Ce qu'elle détecte: Password spray (T1110.003) | Logique: Une même source échoue sur ≥
+  *   3 comptes différents | Pourquoi c'est important: Contourne le verrouillage : un seul essai par
+  *   compte
+  * ID: D03 | Ce qu'elle détecte: Force brute réussie (T1110) | Logique: ≥ 5 échecs puis un 4624 sur
+  *   le même compte | Pourquoi c'est important: Corrélation : l'attaquant est entré, sévérité
+  *   critique
+  * ID: D04 | Ce qu'elle détecte: Compte verrouillé (T1110) | Logique: Événement 4740 | Pourquoi
+  *   c'est important: Confirme une attaque en cours ou un utilisateur bloqué
+  * ID: D05 | Ce qu'elle détecte: Compte créé / ajouté à un groupe (T1136.001) | Logique: 4720 ou
+  *   4732 | Pourquoi c'est important: Persistance classique : se créer un compte admin
+  * ID: D06 | Ce qu'elle détecte: PowerShell encodé (T1059.001) | Logique: Regex sur -enc /
+  *   -EncodedCommand + base64 (Sysmon 1) | Pourquoi c'est important: Technique d'obfuscation très
+  *   utilisée par les malwares
+  * ID: D07 | Ce qu'elle détecte: Script block suspect (T1059.001) | Logique: Score de mots-clés
+  *   dans 4104 (DownloadString, FromBase64String…) ≥ 2 | Pourquoi c'est important: Voit le vrai
+  *   code, même encodé
+  * ID: D08 | Ce qu'elle détecte: Rafale de découverte (T1087) | Logique: ≥ 4 outils de
+  *   reconnaissance différents en 5 min | Pourquoi c'est important: Un humain normal n'enchaîne pas
+  *   whoami, net, systeminfo…
+  * ID: D09 | Ce qu'elle détecte: Tâche planifiée (T1053.005) | Logique: schtasks /create (Sysmon 1)
+  *   ou 4698 | Pourquoi c'est important: Persistance : relancer le malware au démarrage
+  * ID: D10 | Ce qu'elle détecte: Clé Run (T1547.001) | Logique: Sysmon 13 sur …\CurrentVersion\Run
+  *   | Pourquoi c'est important: Persistance la plus courante sous Windows
+  * ID: D11 | Ce qu'elle détecte: Accès LSASS (T1003.001) | Logique: Sysmon 10 vers lsass.exe avec
+  *   droits de lecture mémoire | Pourquoi c'est important: Vol de mots de passe (Mimikatz)
+  * ID: D12 | Ce qu'elle détecte: Journal effacé (T1070.001) | Logique: 1102 ou 104 | Pourquoi c'est
+  *   important: L'attaquant efface ses traces
+  * ID: D13 | Ce qu'elle détecte: Nouveau service (T1543.003) | Logique: 7045 | Pourquoi c'est
+  *   important: Persistance et exécution à distance (PsExec)
+
+Exemple détaillé : D03, la corrélation
+--------------------------------------
+
+    index=wineventlog (EventCode=4625 OR (EventCode=4624 LogonType IN (2,3,7,10,11)))
+    | eval user=lower(TargetUserName)                       <- normalise la casse du nom
+    | where NOT like(user, "%$")                            <- ignore les comptes machine (finissent par $)
+    | eval fail_time=if(EventCode=4625,_time,null()), ok_time=if(EventCode=4624,_time,null())
+    | stats count(fail_time) as failures count(ok_time) as successes
+            min(fail_time) as first_failure max(ok_time) as last_success by ComputerName user
+    | where failures>=5 AND successes>=1 AND last_success>first_failure   <- succès APRÈS les échecs
+
+
+  [Schéma 4 : force brute, de l'attaque aux alertes]
+
+ Attaquant -> 8 x 4625 (échec) ---------> D01 force brute
+           -> 1 x 4624 (succès) --------> D03 brute + succès -> ALERTE CRITIQUE
+           -> 11 x 4625 -> 4740 --------> D04 verrouillage
+
+
+Exemple détaillé : D06 + D07, la défense en profondeur
+------------------------------------------------------
+
+  [Schéma 5 : deux capteurs complémentaires sur PowerShell]
+
+ powershell -enc SQBFAFgA...  -> Sysmon 1 (ligne de commande) -> D06
+                              -> PowerShell 4104 (script décodé) -> D07
+
+Si l'attaquant contourne une règle (par exemple en n'utilisant pas -enc), l'autre peut encore le
+  voir. C'est le principe de défense en profondeur.
+
+====================================================================================================
+6. LA SIMULATION D'ATTAQUES EXPLIQUÉE
+====================================================================================================
+  * Étape: 1 | Ce que fait le script: whoami, net, systeminfo, ipconfig, tasklist, netstat | Ce que
+  *   ferait un vrai attaquant: Reconnaissance après la compromission | Règle: D08
+  * Étape: 2 | Ce que fait le script: PowerShell -EncodedCommand qui affiche un message | Ce que
+  *   ferait un vrai attaquant: Lance un chargeur de malware encodé | Règle: D06
+  * Étape: 3 | Ce que fait le script: DownloadString vers 127.0.0.1:9 (rien n'écoute) + base64 | Ce
+  *   que ferait un vrai attaquant: Télécharge et exécute un payload | Règle: D07
+  * Étape: 4 | Ce que fait le script: Crée une tâche planifiée qui ne s'exécute jamais, puis la
+  *   supprime | Ce que ferait un vrai attaquant: Persistance au démarrage | Règle: D09
+  * Étape: 5 | Ce que fait le script: Clé Run vers notepad.exe, puis suppression | Ce que ferait un
+  *   vrai attaquant: Persistance à l'ouverture de session | Règle: D10
+  * Étape: 6 | Ce que fait le script: 8 mauvais mots de passe sur labuser, puis le bon | Ce que
+  *   ferait un vrai attaquant: Force brute réussie | Règle: D01, D03
+  * Étape: 7 | Ce que fait le script: 1 mauvais mot de passe sur 4 comptes inexistants | Ce que
+  *   ferait un vrai attaquant: Password spray | Règle: D02
+  * Étape: 8 | Ce que fait le script: 11 échecs de plus, et Windows verrouille labuser | Ce que
+  *   ferait un vrai attaquant: Force brute bruyante | Règle: D04
+  > NOTE : Pourquoi c'est sûr : aucune vraie charge malveillante, aucune connexion vers Internet,
+  >   uniquement un compte de test sans droits, et toutes les modifications sont annulées.
+
+====================================================================================================
+7. PROBLÈMES RENCONTRÉS : LA PARTIE QUI IMPRESSIONNE LE JURY
+====================================================================================================
+  * Problème: Erreur MSI 1603 | Comment je l'ai diagnostiqué: Lecture du journal MSI : « Disk full,
+  *   required 4.5 GB » | Solution: Vidage des caches npm/pip, index plafonnés, minFreeSpace à 1 Go
+  *   | Ce que ça montre: Lire les logs avant de deviner
+  * Problème: Sysmon ne s'installe pas | Comment je l'ai diagnostiqué: Message « wevtutil.exe
+  *   returned failure » | Solution: Nouvel essai, puis bascule sur le Sysmon intégré à Windows 11 |
+  *   Ce que ça montre: Prévoir un plan B
+  * Problème: Pas de données Sysmon dans Splunk | Comment je l'ai diagnostiqué: _internal : «
+  *   errorCode=5 » (accès refusé) | Solution: Service Splunk passé sous LocalSystem | Ce que ça
+  *   montre: Comprendre les comptes de service
+  * Problème: Doublons après redémarrage | Comment je l'ai diagnostiqué: Comptage _indextime :
+  *   relecture depuis le début | Solution: LocalSystem et checkpoints conservés ; revalidé après
+  *   redémarrage | Ce que ça montre: Toujours tester la résilience
+  * Problème: Faux positif D06 | Comment je l'ai diagnostiqué: Parent du processus = outil
+  *   d'administration légitime | Solution: Exclusion documentée sur le chemin du parent | Ce que ça
+  *   montre: Le réglage fait partie du métier
+
+====================================================================================================
+8. QUESTIONS PROBABLES DU JURY, AVEC RÉPONSES
+====================================================================================================
+  Q : Pourquoi Sysmon alors que Windows a déjà des journaux ?
+  R : Le journal natif ne donne ni les hash, ni le processus parent de façon fiable, ni les
+    connexions réseau par processus, ni le registre. Sysmon comble ces trous.
+
+  Q : Qu'est-ce qu'un faux positif ?
+  R : Une alerte déclenchée par une activité légitime. Trop de faux positifs fatiguent les
+    analystes, qui finissent par rater les vrais incidents (alert fatigue).
+
+  Q : Pourquoi une fenêtre de 10 minutes toutes les 5 minutes ?
+  R : Le chevauchement évite de rater un événement indexé en retard ; la suppression de 15 minutes
+    évite les doublons d'alertes.
+
+  Q : Comment passer à une vraie entreprise ?
+  R : Installer le Universal Forwarder sur chaque poste, centraliser vers un indexeur, ajouter un
+    SOAR pour la réponse automatique.
+
+  Q : Pourquoi Splunk plutôt qu'ELK ?
+  R : Splunk est le plus demandé dans les offres SOC et son SPL est très puissant ; ELK est gratuit
+    et open source. Les concepts (index, champs, règles) sont les mêmes.
+
+  Q : Pourquoi ne pas simuler LSASS ?
+  R : Lire la mémoire de LSASS, c'est extraire de vrais mots de passe : c'est dangereux et Defender
+    le bloque. La règle existe, mais la tester demande une VM isolée.
+
+
+====================================================================================================
+9. GLOSSAIRE
+====================================================================================================
+  * Terme: SOC | Définition: Security Operations Center : l'équipe qui surveille et répond aux
+  *   incidents
+  * Terme: SIEM | Définition: Plateforme qui centralise les journaux et génère des alertes
+  * Terme: SOAR | Définition: Plateforme qui automatise la réponse aux alertes
+  * Terme: Index | Définition: Base de stockage de Splunk
+  * Terme: Sourcetype | Définition: Format d'une source de données (ici XmlWinEventLog)
+  * Terme: Corrélation | Définition: Relier plusieurs événements pour détecter un scénario (échecs +
+  *   succès)
+  * Terme: LOLBin | Définition: Living Off the Land Binary : outil Windows légitime détourné
+  *   (schtasks, certutil…)
+  * Terme: Persistance | Définition: Moyen de survivre à un redémarrage (tâche, clé Run, service)
+  * Terme: Obfuscation | Définition: Rendre du code illisible (base64, XOR) pour échapper à la
+  *   détection
+  * Terme: LSASS | Définition: Processus Windows qui garde les identifiants en mémoire
+
+====================================================================================================
+GUIDE DE DÉMONSTRATION : voir Guide_Demonstration.txt

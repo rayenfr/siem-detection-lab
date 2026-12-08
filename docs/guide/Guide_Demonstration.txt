@@ -1,0 +1,86 @@
+GUIDE DE DÉMONSTRATION CLIC PAR CLIC
+Mohamed Rayen Farhat | 5ème année Cybersécurité C, sous-groupe 1
+Durée : 7 à 10 minutes
+====================================================================================================
+
+AVANT LA PRÉSENTATION (5 MINUTES AVANT)
+---------------------------------------
+  [ ] 1. Allume le PC et attends 2 minutes que les services démarrent.
+  [ ] 2. Ouvre Chrome ou Edge et tape l'adresse : http://localhost:8000
+  [ ] 3. Identifiant : admin. Mot de passe : ouvre le fichier C:\Users\rayen\tp n8n\siem-detection-
+    lab\lab-secrets\splunk-admin.txt, copie-le et colle-le. Clique sur « Se connecter ».
+  [ ] 4. Si une fenêtre « Splunk AI Assistant » ou « Nouveautés » s'affiche, clique sur la croix (X)
+    en haut à droite.
+  [ ] 5. Vérifie que Splunk fonctionne : en haut à droite, l'icône de santé doit être une coche
+    verte.
+  [ ] 6. Ouvre l'Explorateur de fichiers sur C:\Users\rayen\tp n8n\siem-detection-lab (tu en auras
+    besoin à l'étape 4).
+
+ÉTAPE 1 : PRÉSENTER L'APPLICATION (1 MINUTE)
+--------------------------------------------
+  [ ] 1. Clique sur le menu « Apps » (en haut à gauche), puis sur « SIEM Detection Lab ».
+  [ ] 2. Le tableau de bord « SOC Overview - Windows Threat Detection » s'ouvre.
+  [ ] 3. Clique sur la liste « Intervalle de temps » et choisis « Dernières 24 heures ».
+  [ ] 4. Dis : « Voici mon tableau de bord SOC. Il affiche les détections déclenchées, les échecs de
+    connexion, les PowerShell encodés et le volume d'événements collectés. »
+
+ÉTAPE 2 : MONTRER LES DONNÉES COLLECTÉES (1 MINUTE)
+---------------------------------------------------
+  [ ] 1. Dans le menu de gauche, clique sur « Recherche ».
+  [ ] 2. Dans la barre de recherche, tape : index IN (sysmon, wineventlog, powershell) | stats count
+    by index
+  [ ] 3. Appuie sur Entrée. Trois lignes apparaissent : un index par source.
+  [ ] 4. Puis tape : index=sysmon | stats count by event_name | sort - count
+  [ ] 5. Dis : « Sysmon m'envoie les créations de processus, les connexions réseau, les fichiers, le
+    DNS et le registre. »
+
+ÉTAPE 3 : MONTRER LES RÈGLES (1 MINUTE)
+---------------------------------------
+  [ ] 1. Dans le menu de gauche, clique sur « Detections ». La liste des 13 règles « LAB - D01 » à «
+    LAB - D13 » s'affiche.
+  [ ] 2. Clique sur « LAB - D03 Brute force followed by successful logon » pour montrer la requête
+    SPL.
+  [ ] 3. Explique la logique : au moins 5 échecs, puis une réussite sur le même compte, ce qui veut
+    dire que le mot de passe a été trouvé.
+
+ÉTAPE 4 : LANCER L'ATTAQUE EN DIRECT (1 MINUTE)
+-----------------------------------------------
+  [ ] 1. Dans l'Explorateur, ouvre le dossier « simulation ».
+  [ ] 2. Fais un clic droit dans un espace vide du dossier, puis « Ouvrir dans le Terminal ».
+  [ ] 3. Tape : powershell -ExecutionPolicy Bypass -File .\simulate-attacks.ps1 puis appuie sur
+    Entrée.
+  [ ] 4. Les 8 étapes s'affichent en bleu en 25 secondes environ. Commente-les pendant qu'elles
+    défilent.
+  [ ] 5. Note l'heure affichée : les alertes apparaîtront à la prochaine tranche de 5 minutes (par
+    exemple 14h05 ou 14h10).
+
+ÉTAPE 5 : MONTRER LES ÉVÉNEMENTS BRUTS TOUT DE SUITE (2 MINUTES)
+----------------------------------------------------------------
+  [ ] 1. Retourne dans Splunk, Recherche, Intervalle de temps : « 15 dernières minutes ».
+  [ ] 2. Force brute : tape index=wineventlog TargetUserName=labuser (EventCode=4625 OR
+    EventCode=4624 OR EventCode=4740) | table _time EventCode TargetUserName
+  [ ] 3. Montre la séquence : des 4625 (échecs), un 4624 (succès), puis un 4740 (verrouillage).
+  [ ] 4. PowerShell : tape index=powershell EventCode=4104 ScriptBlockText="*Net.WebClient*" | table
+    _time ScriptBlockText
+  [ ] 5. Dis : « La commande était encodée, mais le Script Block Logging me montre le vrai code. »
+
+ÉTAPE 6 : MONTRER LES ALERTES (APRÈS LA TRANCHE DE 5 MINUTES)
+-------------------------------------------------------------
+  [ ] 1. Dans le menu de gauche, clique sur « Triggered alerts » : les alertes LAB - D0x
+    apparaissent.
+  [ ] 2. Ou tape : index=lab_alerts earliest=-15m | stats count by detection_id detection
+    mitre_technique severity
+  [ ] 3. Reviens sur « SOC Overview » : les compteurs et le tableau « Latest detections » sont mis à
+    jour.
+  [ ] 4. Conclus : « 10 règles testées, 10 déclenchées, une fausse alerte corrigée. »
+
+EN CAS DE PROBLÈME
+------------------
+  [ ] 1. La page localhost:8000 ne s'ouvre pas : ouvre « Services » dans Windows, trouve « Splunkd »
+    et clique sur « Démarrer ». Attends une minute.
+  [ ] 2. Aucune alerte : vérifie que la tranche de 5 minutes est passée, puis relance la recherche
+    index=lab_alerts.
+  [ ] 3. Le compte labuser est verrouillé (simulation lancée deux fois de suite) : attends 10
+    minutes avant de relancer, c'est normal.
+  [ ] 4. Pour montrer quelque chose immédiatement, ouvre le dashboard sur « Dernières 24 heures » :
+    les détections des tests précédents y sont déjà.
