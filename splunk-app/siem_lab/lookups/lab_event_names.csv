@@ -1,0 +1,43 @@
+EventCode,Channel,event_name
+1,Microsoft-Windows-Sysmon/Operational,Process Create
+3,Microsoft-Windows-Sysmon/Operational,Network Connection
+5,Microsoft-Windows-Sysmon/Operational,Process Terminated
+7,Microsoft-Windows-Sysmon/Operational,Image Loaded
+8,Microsoft-Windows-Sysmon/Operational,CreateRemoteThread
+10,Microsoft-Windows-Sysmon/Operational,Process Access
+11,Microsoft-Windows-Sysmon/Operational,File Create
+12,Microsoft-Windows-Sysmon/Operational,Registry Object Create/Delete
+13,Microsoft-Windows-Sysmon/Operational,Registry Value Set
+14,Microsoft-Windows-Sysmon/Operational,Registry Rename
+15,Microsoft-Windows-Sysmon/Operational,File Stream Created
+17,Microsoft-Windows-Sysmon/Operational,Pipe Created
+18,Microsoft-Windows-Sysmon/Operational,Pipe Connected
+22,Microsoft-Windows-Sysmon/Operational,DNS Query
+23,Microsoft-Windows-Sysmon/Operational,File Delete
+26,Microsoft-Windows-Sysmon/Operational,File Delete Logged
+4624,Security,Successful logon
+4625,Security,Failed logon
+4634,Security,Logoff
+4647,Security,User initiated logoff
+4648,Security,Logon with explicit credentials
+4672,Security,Special privileges assigned
+4688,Security,Process created
+4698,Security,Scheduled task created
+4699,Security,Scheduled task deleted
+4702,Security,Scheduled task updated
+4720,Security,User account created
+4722,Security,User account enabled
+4724,Security,Password reset attempt
+4726,Security,User account deleted
+4732,Security,Member added to local group
+4733,Security,Member removed from local group
+4738,Security,User account changed
+4740,Security,User account locked out
+4767,Security,User account unlocked
+4798,Security,Local group membership enumerated
+4799,Security,Security group membership enumerated
+1102,Security,Audit log cleared
+7045,System,Service installed
+104,System,Event log cleared
+4103,Microsoft-Windows-PowerShell/Operational,PowerShell pipeline execution
+4104,Microsoft-Windows-PowerShell/Operational,PowerShell script block
