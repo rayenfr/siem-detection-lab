@@ -94,9 +94,10 @@ if (-not (Test-Path "$SplunkHome\bin\splunk.exe")) {
     $p = Start-Process msiexec.exe -ArgumentList $msiArgs -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "Splunk MSI failed with exit code $($p.ExitCode) (see setup\splunk-msi.log)" }
 }
-# Splunk 10 installs as the virtual account NT SERVICE\Splunkd. In this lab that account was denied the
-# Sysmon channel (errorCode=5) and lost its event log checkpoints on restart, so run it as LocalSystem.
-Invoke-Native sc.exe config Splunkd 'obj=' LocalSystem
+# Keep Splunk 10's default low-privilege virtual account NT SERVICE\Splunkd: its KV store (PostgreSQL) refuses to
+# run as an admin account such as LocalSystem. Give the account read access to the event logs instead.
+$splunkSid = (New-Object Security.Principal.NTAccount 'NT SERVICE\Splunkd').Translate([Security.Principal.SecurityIdentifier]).Value
+try { Add-LocalGroupMember -SID 'S-1-5-32-573' -Member $splunkSid -ErrorAction Stop } catch { Write-Host "  (Event Log Readers: $_)" }
 # Link the lab app (lives in this repo) into Splunk so it can be edited without admin rights
 $appLink = "$SplunkHome\etc\apps\siem_lab"
 if (-not (Test-Path $appLink)) { New-Item -ItemType Junction -Path $appLink -Target (Join-Path $Root 'splunk-app\siem_lab') | Out-Null }
