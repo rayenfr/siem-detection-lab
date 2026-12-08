@@ -1,0 +1,15 @@
+[23:12:11] capture 01-dashboard-avant-attaque.png
+[23:12:21] capture 02-ingestion-index.png
+[23:12:32] capture 03-telemetrie-sysmon.png
+[23:12:32] simulation start
+[23:13:02] capture 04-simulation-powershell.png
+[23:13:29] capture 05-brute-force-evenements.png
+[23:13:42] capture 06-powershell-encode.png
+[23:13:54] capture 07-script-block-4104.png
+[23:14:06] capture 08-persistance.png
+[23:14:06] waiting 93 s for the scheduled detections
+[23:15:52] capture 09-detections-declenchees.png
+[23:16:13] capture 10-dashboard-apres-attaque.png
+[23:16:16] capture 11-dashboard-detail.png
+[23:16:24] capture 12-alertes-planifiees.png
+[23:16:24] done in 232 s
