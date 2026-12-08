@@ -137,8 +137,9 @@ Utilité : un attaquant cache souvent son script dans une commande -EncodedComma
 Étape 5 : installer Splunk
 --------------------------
 Installation silencieuse du MSI, après vérification de son empreinte SHA-512, avec un mot de passe
-  administrateur généré aléatoirement et rangé dans lab-secrets (jamais publié). Ensuite, le service
-  est passé sous LocalSystem (voir partie 7).
+  administrateur généré aléatoirement et rangé dans lab-secrets (jamais publié). Le service garde
+  son compte virtuel restreint, membre du groupe « Lecteurs des journaux d'événements » (voir partie
+  7).
 
 Étape 6 : créer l'application Splunk siem_lab
 ---------------------------------------------
@@ -274,11 +275,15 @@ Si l'attaquant contourne une règle (par exemple en n'utilisant pas -enc), l'aut
   *   returned failure » | Solution: Nouvel essai, puis bascule sur le Sysmon intégré à Windows 11 |
   *   Ce que ça montre: Prévoir un plan B
   * Problème: Pas de données Sysmon dans Splunk | Comment je l'ai diagnostiqué: _internal : «
-  *   errorCode=5 » (accès refusé) | Solution: Service Splunk passé sous LocalSystem | Ce que ça
-  *   montre: Comprendre les comptes de service
+  *   errorCode=5 » (accès refusé) | Solution: Compte virtuel ajouté au groupe « Lecteurs des
+  *   journaux d'événements » | Ce que ça montre: Comprendre les comptes de service
   * Problème: Doublons après redémarrage | Comment je l'ai diagnostiqué: Comptage _indextime :
-  *   relecture depuis le début | Solution: LocalSystem et checkpoints conservés ; revalidé après
+  *   relecture depuis le début | Solution: Droits corrigés, checkpoints conservés ; revalidé après
   *   redémarrage | Ce que ça montre: Toujours tester la résilience
+  * Problème: KV Store de Splunk en échec | Comment je l'ai diagnostiqué: Journal PostgreSQL : «
+  *   Execution by a user with administrative permissions is not permitted » | Solution: Abandon de
+  *   LocalSystem, retour au compte virtuel avec le moindre privilège | Ce que ça montre: Un
+  *   correctif peut en casser un autre
   * Problème: Faux positif D06 | Comment je l'ai diagnostiqué: Parent du processus = outil
   *   d'administration légitime | Solution: Exclusion documentée sur le chemin du parent | Ce que ça
   *   montre: Le réglage fait partie du métier
