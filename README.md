@@ -121,7 +121,9 @@ Real problems hit while building the lab, and how they were solved:
 
 ## Reproduce
 
-1. Download `Sysmon.zip` (Sysinternals) into `_downloads/sysmon/` and the Splunk Enterprise MSI into `_downloads/splunk/splunk.msi`.
+**Step-by-step install and uninstall guide (French, click by click): [INSTALLATION.md](INSTALLATION.md).**
+
+1. Unzip `Sysmon.zip` (Sysinternals) into `_downloads/sysmon/` and the Splunk Enterprise MSI into `_downloads/splunk/splunk.msi`.
 2. As Administrator: `powershell -ExecutionPolicy Bypass -File setup\00-elevated-setup.ps1`
 3. As a normal user: `powershell -ExecutionPolicy Bypass -File simulation\simulate-attacks.ps1`
 4. Open http://localhost:8000 → app **SIEM Detection Lab** (password in `lab-secrets\splunk-admin.txt`).
