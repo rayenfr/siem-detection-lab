@@ -33,6 +33,7 @@ New-Item -ItemType Directory -Force $Secrets | Out-Null
 # ---------------------------------------------------------------- 1. Sysmon
 Write-Host "[1/5] Sysmon" -ForegroundColor Cyan
 $srcExe = Join-Path $Dl 'sysmon\Sysmon64.exe'
+if (-not (Test-Path $srcExe)) { throw "Sysmon64.exe not found: unzip Sysmon.zip into $Dl\sysmon (see INSTALLATION.md)" }
 if ((Get-AuthenticodeSignature $srcExe).Status -ne 'Valid') { throw 'Sysmon64.exe signature is not valid' }
 # Install from a path without spaces: on some builds the first install fails with
 # "wevtutil.exe returned failure / Event manifest installation failed"; a forced uninstall + retry fixes it.
@@ -80,11 +81,10 @@ Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlo
 # ---------------------------------------------------------------- 4. Splunk Enterprise
 Write-Host "[4/5] Splunk Enterprise" -ForegroundColor Cyan
 $msi = Join-Path $Dl 'splunk\splunk.msi'
-$expected = '07377bba5de27096622da6053dc0c0d0916cc9b6f7f1782b48d5d904a4409d2747ab413f2c2d3e39328720ef0916965450f480a50da5626751b0bf380d88276a'
-while (-not (Test-Path $msi) -or (Get-Item $msi).Length -lt 1178075136) {
-    Write-Host '  waiting for the Splunk installer download to finish...'; Start-Sleep 20
-}
-if ((Get-FileHash $msi -Algorithm SHA512).Hash.ToLower() -ne $expected) { throw 'Splunk MSI hash mismatch' }
+if (-not (Test-Path $msi)) { throw "Splunk installer not found: save the Splunk Enterprise .msi as $msi (see INSTALLATION.md)" }
+# Any Splunk Enterprise version works: check the installer is genuinely signed by Splunk instead of pinning one hash
+$sig = Get-AuthenticodeSignature $msi
+if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Splunk') { throw "Splunk MSI signature is not valid ($($sig.Status))" }
 $SplunkHome = 'C:\Program Files\Splunk'
 if (-not (Test-Path "$SplunkHome\bin\splunk.exe")) {
     $spw = New-LabPassword 20
